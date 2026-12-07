@@ -67,7 +67,10 @@ async function injectCss(root) {
     // show_controls=False: hide every piece of Excalidraw's own UI (toolbar,
     // style panel, zoom/undo footer, help). Drawing still works through the
     // keyboard shortcuts; the in-place text editor lives outside this layer.
+    // Narrow widgets get Excalidraw's mobile layout, whose toolbars live in
+    // .App-top-bar / .App-bottom-bar instead of .layer-ui__wrapper.
     ".wiggly-excalidraw-no-controls .layer-ui__wrapper," +
+    ".wiggly-excalidraw-no-controls .App-top-bar," +
     ".wiggly-excalidraw-no-controls .App-bottom-bar{display:none !important;}\n";
   for (const target of [root, document.head]) {
     if (!target || !("querySelector" in target)) continue;
