@@ -13,6 +13,15 @@ All notable changes to this project will be documented in this file.
 - `Excalidraw(show_controls=False)` hides all of Excalidraw's UI (toolbar,
   style panel, zoom/undo footer) for a clean figure, e.g. in slides. Keyboard
   shortcuts still draw, and the traitlet can be toggled on a live widget.
+- `Excalidraw(width=...)`: canvas width in pixels (`None`, the default, fills
+  the cell). Both `width` and `height` can be changed on a live widget.
+
+### Fixed
+
+- `Excalidraw` in marimo's slide view (editor preview): the slide is shrunk
+  with a CSS transform, which made Excalidraw draw at the wrong size (about
+  2x too small) and map the pointer to the wrong place. The widget now undoes
+  ancestor scaling and re-measures when slides move it.
 
 ## [0.6.3] - 2026-12-02
 

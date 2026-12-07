@@ -35,6 +35,7 @@ class Excalidraw(anywidget.AnyWidget):
             remembered, so a bare :meth:`save` writes back to it. Can't be
             combined with ``scene``.
         height: Canvas height in pixels.
+        width: Canvas width in pixels. ``None`` (default) fills the cell.
         sync_throttle_ms: Minimum delay between syncing edits back to Python.
         theme: ``"light"`` (default) or ``"dark"``. Set it to ``""`` to instead
             follow the notebook's theme.
@@ -74,6 +75,7 @@ class Excalidraw(anywidget.AnyWidget):
     image_base64 = traitlets.Unicode("").tag(sync=True)
     theme = traitlets.Unicode("").tag(sync=True)
     height = traitlets.Int(DEFAULT_HEIGHT).tag(sync=True)
+    width = traitlets.Int(None, allow_none=True).tag(sync=True)
     sync_throttle_ms = traitlets.Int(1000).tag(sync=True)
     show_controls = traitlets.Bool(True).tag(sync=True)
 
@@ -81,6 +83,7 @@ class Excalidraw(anywidget.AnyWidget):
         self,
         scene: Optional[dict] = None,
         height: int = DEFAULT_HEIGHT,
+        width: Optional[int] = None,
         sync_throttle_ms: int = 1000,
         theme: str = "light",
         show_controls: bool = True,
@@ -89,6 +92,7 @@ class Excalidraw(anywidget.AnyWidget):
     ):
         super().__init__(**kwargs)
         self.height = height
+        self.width = width
         self.sync_throttle_ms = sync_throttle_ms
         self.theme = theme
         self.show_controls = show_controls

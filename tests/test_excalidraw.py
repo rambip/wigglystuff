@@ -103,3 +103,11 @@ def test_show_controls():
     assert widget.show_controls is False
     widget.show_controls = True
     assert widget.show_controls is True
+
+
+def test_width():
+    assert Excalidraw().width is None
+    widget = Excalidraw(width=500, height=300)
+    assert widget.width == 500 and widget.height == 300
+    widget.width = None
+    assert widget.width is None

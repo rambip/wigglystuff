@@ -370,11 +370,17 @@ function uninstallShadowDomShim() {
 }
 
 async function render({ model, el }) {
+  const applySize = () => {
+    const width = model.get("width");
+    el.style.width = width ? `${width}px` : "100%";
+    el.style.height = `${model.get("height") || 600}px`;
+  };
   el.style.display = "block";
-  el.style.height = `${model.get("height") || 600}px`;
+  el.style.overflow = "hidden";
+  applySize();
 
   const mount = document.createElement("div");
-  mount.style.cssText = "width:100%;height:100%";
+  mount.style.cssText = "width:100%;height:100%;transform-origin:0 0";
   // Stop marimo / Jupyter from swallowing Excalidraw's keyboard shortcuts.
   mount.addEventListener("keydown", (e) => e.stopPropagation());
   mount.addEventListener("keyup", (e) => e.stopPropagation());
@@ -386,6 +392,53 @@ async function render({ model, el }) {
     mount.classList.toggle("wiggly-excalidraw-no-controls", !model.get("show_controls"));
   applyControls();
   model.on("change:show_controls", applyControls);
+
+  // Undo ancestor CSS scaling. marimo's slide view (in the editor) shrinks the
+  // whole slide with transform: scale(s). Excalidraw measures its container
+  // with getBoundingClientRect, which returns the *scaled* size, so it draws
+  // for a canvas s times too small that then gets scaled down by s again, and
+  // a narrow measured width flips it into its compact layout. Fix: size the
+  // mount to the on-screen size (W*s) and scale it by 1/s, so Excalidraw sees
+  // no net scaling. A transform change fires no event, so we poll cheaply.
+  let lastScale = 1;
+  let lastPos = "";
+  const fixScale = () => {
+    const rect = el.getBoundingClientRect();
+    if (!el.offsetWidth || !rect.width) return; // hidden (e.g. slide thumbnail)
+    // Slide changes move the widget with a transform too, which fires no
+    // scroll event; Excalidraw caches its on-screen offset, so re-measure.
+    const pos = `${Math.round(rect.left)},${Math.round(rect.top)}`;
+    if (pos !== lastPos) {
+      lastPos = pos;
+      window.dispatchEvent(new Event("resize"));
+    }
+    const scale = rect.width / el.offsetWidth;
+    if (Math.abs(scale - lastScale) < 0.01) return;
+    lastScale = scale;
+    if (Math.abs(scale - 1) < 0.01) {
+      mount.style.width = "100%";
+      mount.style.height = "100%";
+      mount.style.transform = "";
+    } else {
+      mount.style.width = `${el.offsetWidth * scale}px`;
+      mount.style.height = `${el.offsetHeight * scale}px`;
+      mount.style.transform = `scale(${1 / scale})`;
+    }
+    // Excalidraw (and our refresh hook) re-measure on window resize.
+    window.dispatchEvent(new Event("resize"));
+  };
+  const scaleTimer = setInterval(fixScale, 300);
+  const onSizeChange = () => {
+    applySize();
+    lastScale = 1; // force re-apply against the new size
+    mount.style.width = "100%";
+    mount.style.height = "100%";
+    mount.style.transform = "";
+    fixScale();
+    window.dispatchEvent(new Event("resize"));
+  };
+  model.on("change:width", onSizeChange);
+  model.on("change:height", onSizeChange);
 
   // Make document.activeElement / elementFromPoint shadow-aware so Excalidraw's
   // clipboard handlers work inside marimo's shadow root (see shim comment above).
@@ -412,6 +465,9 @@ async function render({ model, el }) {
 
   return () => {
     model.off("change:show_controls", applyControls);
+    model.off("change:width", onSizeChange);
+    model.off("change:height", onSizeChange);
+    clearInterval(scaleTimer);
     if (root) root.unmount();
     if (inShadow) uninstallShadowDomShim();
   };
