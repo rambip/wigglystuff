@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `Excalidraw(path=...)`: point the widget at a `.excalidraw` file. If it
+  exists its scene is loaded; if not, it is created with an empty scene. The
+  path is remembered, so a bare `save()` writes back to it.
+  `Excalidraw.from_file()` still raises `FileNotFoundError` for missing files.
+- `Excalidraw(show_controls=False)` hides all of Excalidraw's UI (toolbar,
+  style panel, zoom/undo footer) for a clean figure, e.g. in slides. Keyboard
+  shortcuts still draw, and the traitlet can be toggled on a live widget.
+
 ## [0.6.3] - 2026-12-02
 
 ### Added

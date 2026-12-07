@@ -63,7 +63,12 @@ async function injectCss(root) {
     '\n.excalidraw [data-testid="main-menu-trigger"],' +
     "\n.excalidraw .main-menu-trigger," +
     '\n.excalidraw [data-testid="toolbar-more-tools"],' +
-    "\n.excalidraw .App-toolbar__extra-tools-trigger{display:none !important;}\n";
+    "\n.excalidraw .App-toolbar__extra-tools-trigger{display:none !important;}\n" +
+    // show_controls=False: hide every piece of Excalidraw's own UI (toolbar,
+    // style panel, zoom/undo footer, help). Drawing still works through the
+    // keyboard shortcuts; the in-place text editor lives outside this layer.
+    ".wiggly-excalidraw-no-controls .layer-ui__wrapper," +
+    ".wiggly-excalidraw-no-controls .App-bottom-bar{display:none !important;}\n";
   for (const target of [root, document.head]) {
     if (!target || !("querySelector" in target)) continue;
     if (target.querySelector("style[data-wigglystuff-excalidraw]")) continue;
@@ -375,6 +380,13 @@ async function render({ model, el }) {
   mount.addEventListener("keyup", (e) => e.stopPropagation());
   el.appendChild(mount);
 
+  // show_controls: a CSS class on the mount (rules live in injectCss), so it
+  // can be flipped on a live widget without re-rendering Excalidraw.
+  const applyControls = () =>
+    mount.classList.toggle("wiggly-excalidraw-no-controls", !model.get("show_controls"));
+  applyControls();
+  model.on("change:show_controls", applyControls);
+
   // Make document.activeElement / elementFromPoint shadow-aware so Excalidraw's
   // clipboard handlers work inside marimo's shadow root (see shim comment above).
   // Only needed when we're actually in a shadow root — light DOM (classic
@@ -399,6 +411,7 @@ async function render({ model, el }) {
   }
 
   return () => {
+    model.off("change:show_controls", applyControls);
     if (root) root.unmount();
     if (inShadow) uninstallShadowDomShim();
   };

@@ -7,6 +7,17 @@ import traitlets
 
 DEFAULT_HEIGHT = 600
 
+# What a brand-new, empty ``.excalidraw`` file contains. Same shape as files
+# saved from excalidraw.com, so the file opens there too.
+EMPTY_SCENE = {
+    "type": "excalidraw",
+    "version": 2,
+    "source": "wigglystuff",
+    "elements": [],
+    "appState": {},
+    "files": {},
+}
+
 
 class Excalidraw(anywidget.AnyWidget):
     """An embedded [Excalidraw](https://excalidraw.com) whiteboard.
@@ -19,10 +30,18 @@ class Excalidraw(anywidget.AnyWidget):
 
     Args:
         scene: Optional Excalidraw scene dict to preload the canvas with.
+        path: Optional ``.excalidraw`` file to work on. If it exists, its scene
+            is loaded; if not, it is created with an empty scene. The path is
+            remembered, so a bare :meth:`save` writes back to it. Can't be
+            combined with ``scene``.
         height: Canvas height in pixels.
         sync_throttle_ms: Minimum delay between syncing edits back to Python.
         theme: ``"light"`` (default) or ``"dark"``. Set it to ``""`` to instead
             follow the notebook's theme.
+        show_controls: Show Excalidraw's UI (toolbar, style panel, zoom/undo
+            footer). Set to ``False`` for a clean figure, e.g. in slides; you
+            can still draw with keyboard shortcuts (``r``, ``a``, ...). Can be
+            toggled on a live widget.
 
     Example:
         ```python
@@ -36,6 +55,9 @@ class Excalidraw(anywidget.AnyWidget):
         After sketching something:
 
         ```python
+        draw = Excalidraw(path="diagram.excalidraw")  # created if missing
+        draw.save()                               # write edits back to it
+
         draw.save("diagram.excalidraw")          # write to disk
         again = Excalidraw.from_file("diagram.excalidraw")  # load it back
         again.save()                              # write back to diagram.excalidraw
@@ -53,6 +75,7 @@ class Excalidraw(anywidget.AnyWidget):
     theme = traitlets.Unicode("").tag(sync=True)
     height = traitlets.Int(DEFAULT_HEIGHT).tag(sync=True)
     sync_throttle_ms = traitlets.Int(1000).tag(sync=True)
+    show_controls = traitlets.Bool(True).tag(sync=True)
 
     def __init__(
         self,
@@ -60,13 +83,24 @@ class Excalidraw(anywidget.AnyWidget):
         height: int = DEFAULT_HEIGHT,
         sync_throttle_ms: int = 1000,
         theme: str = "light",
+        show_controls: bool = True,
+        path: Optional[Union[str, Path]] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.height = height
         self.sync_throttle_ms = sync_throttle_ms
         self.theme = theme
+        self.show_controls = show_controls
         self.source_path: Optional[Path] = None
+        if path is not None:
+            if scene is not None:
+                raise ValueError("Pass either scene= or path=, not both.")
+            path = Path(path)
+            if not path.exists():
+                path.write_text(json.dumps(EMPTY_SCENE), encoding="utf-8")
+            scene = json.loads(path.read_text(encoding="utf-8"))
+            self.source_path = path
         if scene is not None:
             self.scene = scene
 
@@ -128,8 +162,9 @@ class Excalidraw(anywidget.AnyWidget):
 
         The path is remembered on ``source_path`` so you can call
         :meth:`save` with no argument to write edits back to the same file.
+        Unlike ``Excalidraw(path=...)``, this raises ``FileNotFoundError`` if
+        the file doesn't exist.
         """
-        scene = json.loads(Path(path).read_text(encoding="utf-8"))
-        widget = cls(scene=scene, **kwargs)
-        widget.source_path = Path(path)
-        return widget
+        if not Path(path).exists():
+            raise FileNotFoundError(path)
+        return cls(path=path, **kwargs)

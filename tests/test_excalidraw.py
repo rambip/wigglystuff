@@ -63,3 +63,43 @@ def test_save_remembers_path(tmp_path):
     # No path and never loaded -> clear error.
     with pytest.raises(ValueError):
         Excalidraw(scene=SCENE).save()
+
+
+def test_path_creates_missing_file(tmp_path):
+    """path= creates an empty .excalidraw file when it doesn't exist yet."""
+    path = tmp_path / "new.excalidraw"
+    widget = Excalidraw(path=path)
+    assert path.exists()
+    assert json.loads(path.read_text())["elements"] == []
+    assert widget.scene["elements"] == []
+    assert widget.source_path == path
+    widget.scene = SCENE
+    assert widget.save() == path.resolve()
+    assert json.loads(path.read_text()) == SCENE
+
+
+def test_path_loads_existing_file(tmp_path):
+    """path= loads an existing file instead of overwriting it."""
+    path = tmp_path / "old.excalidraw"
+    path.write_text(json.dumps(SCENE))
+    assert Excalidraw(path=path).scene == SCENE
+    assert json.loads(path.read_text()) == SCENE
+
+
+def test_path_and_scene_conflict(tmp_path):
+    with pytest.raises(ValueError):
+        Excalidraw(scene=SCENE, path=tmp_path / "x.excalidraw")
+
+
+def test_from_file_missing_raises(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        Excalidraw.from_file(tmp_path / "nope.excalidraw")
+    assert not (tmp_path / "nope.excalidraw").exists()
+
+
+def test_show_controls():
+    assert Excalidraw().show_controls is True
+    widget = Excalidraw(show_controls=False)
+    assert widget.show_controls is False
+    widget.show_controls = True
+    assert widget.show_controls is True
